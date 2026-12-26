@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "ボカロ曲の抽出・プレイリスト作成ツール",
     start_url: "/",
     display: "standalone",
-    background_color: "#f1f5f9",
-    theme_color: "#4f46e5",
+    background_color: "#f2f2f2",
+    theme_color: "#0031d8",
     lang: "ja",
     // SVG だけでは iPhone/Android がホーム画面アイコンに使えないため、PNG（全面塗り・マスク表示対応）も用意する
     icons: [

@@ -18,7 +18,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f1f5f9",
+  themeColor: "#f2f2f2",
 };
 
 // 初回描画前にダークモードを適用（画面のチラつき防止）

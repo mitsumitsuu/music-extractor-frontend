@@ -1,13 +1,13 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowUp, CalendarPlus, Check, Copy, ExternalLink, FileImage, FileSpreadsheet, FileText, History, ListMusic, Music2, Pencil, Play, Printer, Search, SearchX, Shuffle, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { exportCSV, exportM3U8, exportPNG, exportRekordboxXML, exportXLSX, toTSV, youtubePlaylistUrls } from "@/lib/exporters";
 import { parseYouTube, songKey } from "@/lib/parse";
 import type { Setlist } from "@/lib/setlist";
 import { pickRandom } from "@/lib/stats";
-import type { ExtractResponse, Song } from "@/lib/types";
-import { CheckBox, Card, StateView, btn, cx, inputCls, useToast } from "./ui";
+import type { Song } from "@/lib/types";
+import { CheckBox, StateView, btn, cx, inputCls, useToast } from "./ui";
 import { Memo } from "./Memo";
 import { ResultsStats } from "./ResultsStats";
 import { SetlistAddModal, type SetlistTarget } from "./SetlistAddModal";
@@ -15,19 +15,22 @@ import { SongEditor } from "./SongEditor";
 
 type SortKey = "index" | "title" | "producer" | "vocal" | "bpm" | "views" | "comments";
 
-const PERFORMED_BADGE = "inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-100";
-const CHIP = "rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-100";
+const PERFORMED_BADGE = "inline-block whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-100";
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "index", label: "抽出順" }, { key: "title", label: "曲名" }, { key: "producer", label: "ボカロP" }, { key: "vocal", label: "合成音声" },
   { key: "bpm", label: "BPM" }, { key: "views", label: "再生数" }, { key: "comments", label: "コメント数" },
 ];
 const EMPTY_KEYS: Set<string> = new Set();
 
+const fmt = (n?: number) => (n === undefined ? "-" : n.toLocaleString("ja-JP"));
+/** 分かっている数値・属性だけを1行にまとめる */
+const facts = (s: Song) =>
+  [s.bpm !== undefined && `BPM ${s.bpm}`, s.key && `Key ${s.key}`, s.mmd === "あり" && "MMDあり", s.views !== undefined && `再生 ${fmt(s.views)}`, s.comments !== undefined && `コメント ${fmt(s.comments)}`].filter(Boolean).join("・");
+
 type ResultsProps = {
   songs: Song[];
   setSongs: (s: Song[]) => void;
   name: string;
-  meta?: ExtractResponse["meta"];
   warnings: string[];
   dark: boolean;
   /** 演奏済みリストの曲名キー（songKey） */
@@ -37,7 +40,7 @@ type ResultsProps = {
   onAddToSetlist?: (songs: Song[], target: SetlistTarget) => void;
 };
 
-export function Results({ songs, setSongs, name, meta, warnings, dark, performedKeys = EMPTY_KEYS, onOpenPerformed, setlists = [], onAddToSetlist }: ResultsProps) {
+export function Results({ songs, setSongs, name, warnings, dark, performedKeys = EMPTY_KEYS, onOpenPerformed, setlists = [], onAddToSetlist }: ResultsProps) {
   const toast = useToast();
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "index", desc: false });
@@ -70,6 +73,8 @@ export function Results({ songs, setSongs, name, meta, warnings, dark, performed
 
   const target = selected.size ? songs.filter((s) => selected.has(s.id)) : view;
   const targetLabel = selected.size ? `選択中の${selected.size}曲` : q || hidePerformed ? `表示中の${view.length}曲` : `全${songs.length}曲`;
+  /** 対象が全曲でない時だけ、書き出しの見出しに添える */
+  const scope = selected.size || q || hidePerformed ? targetLabel : "";
 
   const setSortKey = (key: SortKey) => setSort({ key, desc: key === "views" || key === "comments" });
   const toggleSel = (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -92,7 +97,7 @@ export function Results({ songs, setSongs, name, meta, warnings, dark, performed
     try { await fn(); toast(ok); } catch { toast("書き出しに失敗しました", "err"); }
   };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(toTSV(target)); toast("コピーしました"); } catch { toast("コピーできませんでした", "err"); }
+    try { await navigator.clipboard.writeText(toTSV(target)); toast("表をコピーしました"); } catch { toast("コピーできませんでした", "err"); }
   };
   const openPlaylist = () => {
     const urls = youtubePlaylistUrls(target);
@@ -122,52 +127,38 @@ export function Results({ songs, setSongs, name, meta, warnings, dark, performed
     setAddOpen(false);
     onAddToSetlist?.(target, t);
   };
-  const fmt = (n?: number) => (n === undefined ? "-" : n.toLocaleString("ja-JP"));
 
   const exportBtns = [
-    { label: "Excel", icon: FileSpreadsheet, on: () => run(() => exportXLSX(target, name), "Excelを書き出しました") },
-    { label: "CSV", icon: FileText, on: () => run(() => exportCSV(target, name), "CSVを書き出しました") },
-    { label: "コピー", icon: Copy, on: copy },
-    { label: "画像", icon: FileImage, on: () => run(() => exportPNG(target, name, dark), "画像を書き出しました") },
-    { label: "PDF/印刷", icon: Printer, on: () => window.print() },
-    { label: "M3U8", icon: ListMusic, on: () => run(() => exportM3U8(target, name), "M3U8を書き出しました") },
-    { label: "rekordbox", icon: ListMusic, on: () => run(() => exportRekordboxXML(target, name), "XMLを書き出しました") },
+    { label: "Excel", on: () => run(() => exportXLSX(target, name), "Excelを書き出しました") },
+    { label: "CSV", on: () => run(() => exportCSV(target, name), "CSVを書き出しました") },
+    { label: "表をコピー", on: copy },
+    { label: "画像", on: () => run(() => exportPNG(target, name, dark), "画像を書き出しました") },
+    { label: "PDF・印刷", on: () => window.print() },
+    { label: "M3U8", on: () => run(() => exportM3U8(target, name), "M3U8を書き出しました") },
+    { label: "rekordbox", on: () => run(() => exportRekordboxXML(target, name), "XMLを書き出しました") },
   ];
 
   if (songs.length === 0) {
     return (
-      <Card className="print-area">
-        <StateView icon={<SearchX className="h-10 w-10" />} title="曲が見つかりませんでした">
+      <section className="print-area">
+        <StateView title="曲が見つかりませんでした">
           {warnings.length > 0 && <ul className="space-y-1 text-sm">{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
         </StateView>
-      </Card>
+      </section>
     );
   }
 
   return (
-    <Card className="print-area">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-xl font-bold">抽出結果 <span className="text-indigo-700 dark:text-indigo-300">{songs.length}曲</span></h2>
-          {meta && (
-            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 print:hidden">
-              {meta.mode === "fast" ? "高速" : meta.mode === "ai" ? "AI抽出" : "統計"}
-              {meta.provider ? `・${meta.provider === "gemini" ? "Gemini" : "ChatGPT"}` : ""}・候補{meta.candidates}曲・{(meta.elapsedMs / 1000).toFixed(1)}秒
-            </p>
-          )}
-        </div>
-        <button onClick={openPlaylist} className={cx(btn.base, btn.tonal, "print:hidden")}>
-          <Play className="h-4 w-4 fill-current" aria-hidden />YouTubeで連続再生
-        </button>
-      </div>
+    <section className="print-area">
+      <h2 className="text-xl font-bold">抽出結果 {songs.length}曲</h2>
 
       {warnings.length > 0 && (
-        <ul className="mt-3 space-y-1 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100 print:hidden">
-          {warnings.map((w, i) => <li key={i} className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{w}</li>)}
+        <ul className="mt-3 space-y-1 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100 print:hidden">
+          {warnings.map((w, i) => <li key={i}>{w}</li>)}
         </ul>
       )}
 
-      <div className="mt-4 flex flex-col gap-3 print:hidden">
+      <div className="mt-4 flex flex-col gap-4 print:hidden">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600 dark:text-slate-400" aria-hidden />
           <input type="search" aria-label="結果を検索" value={q} onChange={(e) => setQ(e.target.value)} placeholder="曲名・P名・ボカロで検索" className={cx(inputCls, "pl-10")} />
@@ -176,45 +167,48 @@ export function Results({ songs, setSongs, name, meta, warnings, dark, performed
         <div className="flex flex-wrap items-center gap-2">
           {onAddToSetlist && (
             <button onClick={() => setAddOpen(true)} disabled={!target.length} className={cx(btn.base, btn.filled)}>
-              <CalendarPlus className="h-4 w-4" aria-hidden />セトリに追加<span className="font-normal opacity-90">（{targetLabel}）</span>
+              セトリに追加
             </button>
           )}
-          <div className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 pl-3 pr-1 dark:border-slate-600">
-            <Shuffle className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden />
-            <label htmlFor="random-n" className="text-sm font-bold">ランダムに</label>
-            <input id="random-n" type="number" inputMode="numeric" min={1} max={999} value={randomN} onChange={(e) => setRandomN(e.target.value)} onKeyDown={(e) => e.key === "Enter" && pickN()} className="h-9 w-16 rounded-lg border pointer-coarse:h-11 border-slate-400 bg-white px-2 text-base tabular-nums dark:border-slate-600 dark:bg-slate-950 sm:text-sm" />
-            <span className="text-sm font-bold">曲</span>
-            <button onClick={pickN} disabled={!view.length} className={cx(btn.base, btn.tonal, "min-h-9 rounded-lg px-3")}>選ぶ</button>
-          </div>
+          <button onClick={openPlaylist} className={cx(btn.base, btn.soft)}>YouTubeで連続再生</button>
         </div>
 
-        {(performedKeys.size > 0 || onOpenPerformed) && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="inline-flex items-center gap-2">
+            <label htmlFor="random-n" className="text-sm font-bold">ランダムに</label>
+            <input id="random-n" type="number" inputMode="numeric" min={1} max={999} value={randomN} onChange={(e) => setRandomN(e.target.value)} onKeyDown={(e) => e.key === "Enter" && pickN()} className="h-11 w-16 rounded-lg border border-slate-400 bg-white px-2 text-base tabular-nums dark:border-slate-600 dark:bg-slate-950 sm:text-sm" />
+            <span className="text-sm font-bold">曲</span>
+            <button onClick={pickN} disabled={!view.length} className={cx(btn.base, btn.soft, "!px-3")}>選ぶ</button>
+          </div>
+          {(performedKeys.size > 0 || onOpenPerformed) && (
+          <div className="-ml-3 flex flex-wrap items-center text-sm">
             {performedKeys.size > 0 && (
               <CheckBox checked={hidePerformed} onChange={setHidePerformed} label="演奏済みの曲を隠す" text={<>演奏済みを隠す<span className="ml-1 font-normal text-slate-600 dark:text-slate-400">（{performedIds.size}曲）</span></>} />
             )}
-            {onOpenPerformed && <button onClick={onOpenPerformed} className={cx(btn.base, btn.text, "px-3 text-indigo-700 dark:text-indigo-300")}><History className="h-4 w-4" aria-hidden />{performedKeys.size ? "演奏済みリストを編集" : "演奏済みリストを登録"}</button>}
+            {onOpenPerformed && <button onClick={onOpenPerformed} className={cx(btn.base, btn.text, "!px-3")}>{performedKeys.size ? "演奏済みリストを編集" : "演奏済みリストを登録"}</button>}
           </div>
-        )}
+          )}
+        </div>
 
-        <ResultsStats songs={view} label={`表示中の${view.length}曲`} />
 
         <div>
-          <p className="mb-2 text-sm font-bold">書き出し<span className="ml-2 font-normal text-slate-600 dark:text-slate-400">{targetLabel}</span></p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <p className="mb-2 text-sm font-bold">書き出し{scope && <span className="ml-2 font-normal text-slate-600 dark:text-slate-400">{scope}</span>}</p>
+          <div className="flex flex-wrap gap-2">
             {exportBtns.map((b) => (
-              <button key={b.label} onClick={b.on} className={cx(btn.base, btn.soft, "px-3")}>
-                <b.icon className="h-4 w-4 shrink-0" aria-hidden />{b.label}
+              <button key={b.label} onClick={b.on} className={cx(btn.base, btn.soft, "!px-3")}>
+                {b.label}
               </button>
             ))}
           </div>
         </div>
+
+        <ResultsStats songs={view} />
       </div>
 
       {/* 一覧の見出し行。スクロールしてもヘッダーの下に残り、選択中は一括操作に切り替わる（高さは一定なので一覧がずれない） */}
       <div className={cx(
-        "sticky top-[calc(max(0.625rem,env(safe-area-inset-top))_+_3.375rem_+_1px)] z-20 -mx-4 mt-4 flex min-h-14 items-center gap-1 border-y px-1 sm:-mx-6 sm:px-3 print:hidden",
-        selected.size ? "border-indigo-300 bg-indigo-50 text-indigo-950 dark:border-indigo-500/50 dark:bg-indigo-950 dark:text-indigo-50" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900",
+        "sticky top-[calc(max(0.625rem,env(safe-area-inset-top))_+_3.375rem_+_1px)] z-20 mt-4 flex min-h-14 items-center gap-1 border-y print:hidden",
+        selected.size ? "border-indigo-300 bg-indigo-50 text-indigo-950 dark:border-indigo-500/50 dark:bg-slate-800 dark:text-indigo-50" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900",
       )}>
         <CheckBox
           checked={allSelected}
@@ -223,13 +217,13 @@ export function Results({ songs, setSongs, name, meta, warnings, dark, performed
           disabled={!view.length}
           label="表示中の曲をすべて選択"
           className="min-w-0"
-          text={<span className="truncate">{selected.size ? `${selected.size}曲を選択中` : <>すべて選択<span className="ml-1 font-normal text-slate-600 dark:text-slate-400">（{view.length}曲）</span></>}</span>}
+          text={<span className="truncate">{selected.size ? `${selected.size}曲を選択中` : <>すべて選択{view.length !== songs.length && <span className="ml-1 font-normal text-slate-600 dark:text-slate-400">（{view.length}曲）</span>}</>}</span>}
         />
         <span className="sr-only" aria-live="polite">{selected.size ? `${selected.size}曲を選択中` : ""}</span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {selected.size ? (
             <>
-              <button onClick={removeSelected} className={cx(btn.base, btn.dangerText, "px-3")}><Trash2 className="h-4 w-4" aria-hidden />削除</button>
+              <button onClick={removeSelected} className={cx(btn.base, btn.dangerText, "!px-3")}>削除</button>
               <button onClick={() => setSelected(new Set())} aria-label="選択を解除" className={btn.icon}><X className="h-5 w-5" /></button>
             </>
           ) : (
@@ -247,33 +241,27 @@ export function Results({ songs, setSongs, name, meta, warnings, dark, performed
       </div>
 
       {/* 一覧（画面表示。PC もスマホも同じ並び。横スクロールなし） */}
-      <ul className="mt-3 space-y-2 print:hidden" aria-label="抽出された曲">
+      <ul className="divide-y divide-slate-200 dark:divide-slate-700 print:hidden" aria-label="抽出された曲">
         {view.map((s) => (
           <Memo key={s.id} deps={[s, selected.has(s.id), performedIds.has(s.id), order.get(s.id)]}>{() => (
-          <li key={s.id} className={cx("flex items-start gap-1 rounded-2xl border py-1 pl-1 pr-2", selected.has(s.id) ? "border-indigo-500 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-500/10" : "border-slate-200 dark:border-slate-700")}>
+          <li key={s.id} className={cx("flex items-start gap-1 py-1", selected.has(s.id) && "bg-indigo-50 dark:bg-indigo-500/15")}>
             <CheckBox checked={selected.has(s.id)} onChange={() => toggleSel(s.id)} label={`${s.title}を選択`} />
             <div className="min-w-0 flex-1 py-2">
               <p className="break-words font-bold leading-snug">
                 <span className="mr-2 text-sm font-normal tabular-nums text-slate-600 dark:text-slate-400">{order.get(s.id)}</span>
                 {s.title}
-                {performedIds.has(s.id) && <span className={cx(PERFORMED_BADGE, "ml-2 align-middle")}><Check className="h-3 w-3" aria-hidden />演奏済み</span>}
+                {performedIds.has(s.id) && <span className={cx(PERFORMED_BADGE, "ml-2 align-middle")}>演奏済み</span>}
               </p>
               {(s.producer || s.vocal) && <p className="mt-0.5 break-words text-sm text-slate-700 dark:text-slate-300">{[s.producer, s.vocal].filter(Boolean).join(" ・ ")}</p>}
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {s.bpm !== undefined && <span className={CHIP}>BPM {s.bpm}</span>}
-                {s.key && <span className={CHIP}>Key {s.key}</span>}
-                {s.mmd === "あり" && <span className="rounded-md bg-purple-100 px-1.5 py-0.5 text-xs font-bold text-purple-900 dark:bg-purple-500/20 dark:text-purple-100">MMD</span>}
-                {s.views !== undefined && <span className={CHIP}>再生 {fmt(s.views)}</span>}
-                {s.comments !== undefined && <span className={CHIP}>コメント {fmt(s.comments)}</span>}
-              </div>
+              {facts(s) && <p className="mt-0.5 text-sm tabular-nums text-slate-600 dark:text-slate-400">{facts(s)}</p>}
               <LinkChips s={s} />
             </div>
-            <button onClick={() => setEditing(s)} aria-label={`${s.title}の曲情報を編集`} className={cx(btn.base, btn.soft, "mt-1 shrink-0 px-3")}><Pencil className="h-4 w-4" aria-hidden />編集</button>
+            <button onClick={() => setEditing(s)} aria-label={`${s.title}の曲情報を編集`} className={cx(btn.base, btn.text, "shrink-0 !px-3")}>編集</button>
           </li>
           )}</Memo>
         ))}
       </ul>
-      {view.length === 0 && <StateView className="mt-4 print:hidden" icon={<Music2 className="h-9 w-9" />} title="条件に合う曲がありません">
+      {view.length === 0 && <StateView className="mt-4 print:hidden" title="条件に合う曲がありません">
         <button onClick={() => { setQ(""); setHidePerformed(false); }} className={cx(btn.base, btn.outlined)}>絞り込みを解除</button>
       </StateView>}
 
@@ -301,7 +289,7 @@ export function Results({ songs, setSongs, name, meta, warnings, dark, performed
       </table>
       {onAddToSetlist && <SetlistAddModal open={addOpen} onClose={() => setAddOpen(false)} songs={target} label={targetLabel} setlists={setlists} onAdd={addToSetlist} />}
       {editing && <SongEditor key={editing.id} song={editing} onSave={saveSong} onClose={() => setEditing(null)} />}
-    </Card>
+    </section>
   );
 }
 
@@ -313,10 +301,10 @@ function LinkChips({ s }: { s: Song }) {
     s.links.tunebat && { href: s.links.tunebat, label: "Tunebat" },
   ].filter(Boolean) as { href: string; label: string }[];
   return (
-    <div className="-ml-2 mt-1 flex flex-wrap gap-x-1 gap-y-0.5">
+    <div className="-ml-2 flex flex-wrap gap-x-1">
       {items.map((l) => (
-        <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm font-bold text-indigo-800 hover:bg-indigo-50 pointer-coarse:min-h-11 dark:text-indigo-200 dark:hover:bg-indigo-500/15">
-          {l.label}<ExternalLink className="h-3.5 w-3.5" aria-hidden /><span className="sr-only">（新しいタブで開く）</span>
+        <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-lg px-2 text-sm text-indigo-700 underline underline-offset-2 hover:text-indigo-900 pointer-coarse:min-h-11 dark:text-indigo-300 dark:hover:text-indigo-100">
+          {l.label}<span className="sr-only">（新しいタブで開く）</span>
         </a>
       ))}
     </div>

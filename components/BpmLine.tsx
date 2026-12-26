@@ -1,6 +1,7 @@
 "use client";
 
 import { bpmFlow, type SetlistItem } from "@/lib/setlist";
+import { Card } from "./ui";
 
 const W = 640, H = 130, PX = 28, PT = 16, PB = 22;
 
@@ -8,7 +9,7 @@ const W = 640, H = 130, PX = 28, PT = 16, PB = 22;
 export function BpmLine({ items, threshold = 40 }: { items: SetlistItem[]; threshold?: number }) {
   const { points, jumps, songTotal, unknown } = bpmFlow(items, threshold);
   if (songTotal === 0) return null;
-  if (points.length === 0) return <p className="text-xs text-slate-600 dark:text-slate-400">BPM のある曲がありません（曲の「詳細」で BPM を入れると推移が表示されます）</p>;
+  if (points.length === 0) return null;
   const bpms = points.map((p) => p.bpm);
   const lo = Math.floor((Math.min(...bpms) - 5) / 10) * 10;
   const hi = Math.max(lo + 20, Math.ceil((Math.max(...bpms) + 5) / 10) * 10);
@@ -17,7 +18,8 @@ export function BpmLine({ items, threshold = 40 }: { items: SetlistItem[]; thres
   const jumpSet = new Set(jumps.map((j) => `${j.from.id}>${j.to.id}`));
   const labelEvery = songTotal > 24 ? 5 : songTotal > 12 ? 2 : 1;
   return (
-    <div>
+    <Card>
+      <h3 className="mb-3 font-bold">BPMの推移</h3>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full text-slate-500 dark:text-slate-400" role="img" aria-label={`曲ごとのBPM推移。${points.length}曲分。BPMが${threshold}以上変わる箇所は${jumps.length}か所`}>
         {[lo, (lo + hi) / 2, hi].map((g) => (
           <g key={g}>
@@ -40,12 +42,8 @@ export function BpmLine({ items, threshold = 40 }: { items: SetlistItem[]; thres
           <text key={n} x={x(n)} y={H - 6} fontSize={10} textAnchor="middle" fill="currentColor">{n}</text>
         ))}
       </svg>
-      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-        {jumps.length ? (
-          <span className="font-bold text-rose-600 dark:text-rose-400">BPM差 {threshold} 以上: {jumps.map((j) => `${j.from.songNo}→${j.to.songNo}曲目（${j.delta > 0 ? "+" : ""}${j.delta}）`).join("、")}</span>
-        ) : <>隣り合う曲のBPM差はすべて {threshold} 未満です</>}
-        {unknown > 0 && <span>（BPM 不明の{unknown}曲は線から除いています。点線は不明曲をまたぐ区間）</span>}
-      </p>
-    </div>
+      {jumps.length > 0 && <p className="mt-1 text-sm text-rose-700 dark:text-rose-300">BPM差が{threshold}以上: {jumps.map((j) => `${j.from.songNo}→${j.to.songNo}曲目（${j.delta > 0 ? "+" : ""}${j.delta}）`).join("、")}</p>}
+      {unknown > 0 && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">BPM不明の{unknown}曲は除いています</p>}
+    </Card>
   );
 }

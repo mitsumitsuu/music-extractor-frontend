@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 const App = dynamic(() => import("@/components/App"), {
   ssr: false,
   loading: () => (
-    <div className="grid min-h-dvh place-items-center bg-slate-100 dark:bg-[#0b1120]">
+    <div className="grid min-h-dvh place-items-center bg-slate-100 dark:bg-slate-950">
       <div className="flex items-center gap-3 text-slate-500">
         <span className="h-3 w-3 animate-ping rounded-full bg-indigo-500" />
         <span className="font-bold">楽曲抽出システム</span>
