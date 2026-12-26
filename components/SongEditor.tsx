@@ -1,10 +1,9 @@
 "use client";
 
-import { Save } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { applySongEdit, type SongEditDraft } from "@/lib/song-edit";
 import type { Song } from "@/lib/types";
-import { Field, Modal, inputCls } from "./ui";
+import { Field, Modal, btn, cx, inputCls } from "./ui";
 
 export function SongEditor({ song, onSave, onClose }: { song: Song; onSave: (song: Song) => void; onClose: () => void }) {
   const [draft, setDraft] = useState<SongEditDraft>(() => ({
@@ -28,7 +27,7 @@ export function SongEditor({ song, onSave, onClose }: { song: Song; onSave: (son
   };
 
   return (
-    <Modal open onClose={onClose} title="楽曲情報を編集" size="lg">
+    <Modal open onClose={onClose} title="曲情報を編集" size="lg">
       <form onSubmit={save} noValidate onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
           event.preventDefault();
@@ -66,10 +65,10 @@ export function SongEditor({ song, onSave, onClose }: { song: Song; onSave: (son
             {(id) => <input id={id} type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" className={inputCls} value={draft.url} onChange={(event) => update("url", event.target.value)} placeholder="https://www.youtube.com/watch?v=..." />}
           </Field>
         </div>
-        {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-800 dark:bg-rose-500/10 dark:text-rose-100">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm font-bold text-rose-800 dark:bg-rose-500/10 dark:text-rose-100">{error}</p>}
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-slate-100 py-3 font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700">キャンセル</button>
-          <button type="submit" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 font-bold text-white hover:bg-indigo-700"><Save className="h-4 w-4" />保存</button>
+          <button type="button" onClick={onClose} className={cx(btn.base, btn.soft, "min-h-12")}>キャンセル</button>
+          <button type="submit" className={cx(btn.base, btn.filled, "min-h-12")}>保存</button>
         </div>
       </form>
     </Modal>

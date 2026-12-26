@@ -5,6 +5,31 @@
 
 @theme {
   --font-sans: var(--font-ud), "BIZ UDPGothic", "UD Digi Kyokasho N-R", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+
+  /* 色はここだけで決める。クラス名は indigo / slate のまま、
+     強調色はデジタル庁デザインシステムの青、地の色は無彩色に差し替えている */
+  --color-indigo-50: #e8f1fe;
+  --color-indigo-100: #d9e6ff;
+  --color-indigo-200: #c5d7fb;
+  --color-indigo-300: #9db7f9;
+  --color-indigo-400: #7096f8;
+  --color-indigo-500: #3460fb;
+  --color-indigo-600: #0031d8;
+  --color-indigo-700: #0017c1;
+  --color-indigo-800: #00118f;
+  --color-indigo-900: #000082;
+  --color-indigo-950: #000060;
+  --color-slate-50: var(--color-neutral-50);
+  --color-slate-100: var(--color-neutral-100);
+  --color-slate-200: var(--color-neutral-200);
+  --color-slate-300: var(--color-neutral-300);
+  --color-slate-400: var(--color-neutral-400);
+  --color-slate-500: var(--color-neutral-500);
+  --color-slate-600: var(--color-neutral-600);
+  --color-slate-700: var(--color-neutral-700);
+  --color-slate-800: var(--color-neutral-800);
+  --color-slate-900: var(--color-neutral-900);
+  --color-slate-950: var(--color-neutral-950);
 }
 
 html {
@@ -17,7 +42,7 @@ html {
 }
 @media (min-width: 48rem) {
   html {
-    scroll-padding-bottom: 1rem;
+    scroll-padding-bottom: 6rem; /* 下に残る「抽出スタート」の高さ */
   }
 }
 
@@ -25,29 +50,29 @@ html {
 :root {
   color-scheme: light;
   --surface: #ffffff;
-  --page: #f1f5f9;
-  --focus: #4338ca;
+  --page: #f2f2f2;
+  --focus: #0017c1;
 }
 .dark {
   color-scheme: dark;
-  --surface: #0f172a;
-  --page: #0b1120;
-  --focus: #a5b4fc;
+  --surface: #171717;
+  --page: #0a0a0a;
+  --focus: #9db7f9;
 }
 
 body {
   background: var(--page);
-  color: #0f172a;
+  color: #171717;
   font-family: var(--font-sans);
   line-height: 1.7; /* デジタル庁デザインシステム: 本文の行間は 1.7 前後 */
   overscroll-behavior-y: none;
 }
 .dark body {
-  color: #e2e8f0;
+  color: #e5e5e5;
 }
 
 /* キーボード操作時のフォーカス表示をはっきり見せる（WCAG 2.4.7 / 2.4.11） */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }

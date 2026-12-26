@@ -1,7 +1,7 @@
 "use client";
 
 import { MotionConfig } from "framer-motion";
-import { AlertCircle, ClipboardList, Copy, History, ListMusic, Loader2, LogIn, Moon, Music2, Pencil, Play, RefreshCw, Settings, Share2, Sparkles, Sun, Trash2, X } from "lucide-react";
+import { AlertCircle, ClipboardList, History, ListMusic, Loader2, Moon, Search, Settings, Sun, X } from "lucide-react";
 import { signIn, signOut } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { exportJSON } from "@/lib/exporters";
@@ -18,14 +18,14 @@ import { Results } from "./Results";
 import { SettingsModal, type SettingsTab } from "./SettingsModal";
 import type { SetlistTarget } from "./SetlistAddModal";
 import { SetlistView } from "./SetlistView";
-import { Confirm, StateView, ToastProvider, btn, cx, useToast } from "./ui";
+import { Card, Confirm, StateView, ToastProvider, btn, cx, useToast } from "./ui";
 
 const MAX_PRESETS = 10;
 const MAX_SETLISTS = 50;
 type View = "extract" | "setlist" | "playlist" | "history";
-const NAV_ITEMS = [["extract", "抽出", Sparkles], ["setlist", "セトリ", ClipboardList], ["playlist", "プレイリスト", ListMusic], ["history", "履歴", History]] as const;
+const NAV_ITEMS = [["extract", "抽出", Search], ["setlist", "セトリ", ClipboardList], ["playlist", "プレイリスト", ListMusic], ["history", "履歴", History]] as const;
 
-type ResultState = { historyId: string; songs: Song[]; warnings: string[]; meta?: ExtractResponse["meta"]; name: string };
+type ResultState = { historyId: string; songs: Song[]; warnings: string[]; name: string };
 
 /** 「視差効果を減らす」設定ならスクロールのアニメーションもしない */
 const scrollBehavior = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
@@ -183,7 +183,7 @@ function AppInner() {
   }, [keys, prefs.rememberKeys]);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b1120" : "#f1f5f9");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0a0a0a" : "#f2f2f2");
   }, [dark]);
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -203,7 +203,7 @@ function AppInner() {
   useEffect(() => {
     const url = new URL(window.location.href);
     const err = url.searchParams.get("error");
-    if (init.shared) toast("共有されたプリセットを新しいタブで開きました", "info");
+    if (init.shared) toast("共有された設定を新しいタブで開きました", "info");
     if (err) toast(err === "AccessDenied" ? "このGoogleアカウントではログインできませんでした（メールアドレス未確認など）" : "ログインに失敗しました。時間をおいて再度お試しください。", "err");
     if (!init.shared && !err) return;
     for (const k of ["preset", "error", "code"]) url.searchParams.delete(k);
@@ -339,7 +339,7 @@ function AppInner() {
       }
       const songs = data.songs;
       const historyId = newId();
-      setResults((r) => ({ ...r, [p.id]: { historyId, songs, warnings: data.warnings, meta: data.meta, name: p.filename || p.name } }));
+      setResults((r) => ({ ...r, [p.id]: { historyId, songs, warnings: data.warnings, name: p.filename || p.name } }));
       const here = activeRef.current === p.id;
       if (songs.length) {
         setHistory((h) => [{ id: historyId, at: Date.now(), presetName: p.name, count: songs.length, songs }, ...h].slice(0, 20));
@@ -415,31 +415,24 @@ function AppInner() {
   const busyHere = busyId === active.id;
   const busyName = presets.find((p) => p.id === busyId)?.name;
   const startButton = speechActive ? (
-    <button disabled className={cx(btn.base, "min-h-14 w-full rounded-2xl bg-slate-500 text-lg text-white dark:bg-slate-700")}>
+    <button disabled className={cx(btn.base, "min-h-14 w-full rounded-lg bg-slate-500 !text-lg text-white dark:bg-slate-700")}>
       <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />音声入力中…
     </button>
   ) : needLogin ? (
-    <button onClick={login} className={cx(btn.base, btn.filled, "min-h-14 w-full rounded-2xl text-lg")}>
-      <LogIn className="h-5 w-5" />ログインして抽出
+    <button onClick={login} className={cx(btn.base, btn.filled, "min-h-14 w-full !text-lg")}>
+      ログインして抽出
     </button>
   ) : loading ? (
-    <button onClick={() => abortRef.current?.abort()} aria-label="抽出を中止" className={cx(btn.base, "min-h-14 w-full rounded-2xl bg-rose-700 text-lg text-white hover:bg-rose-800")}>
-      <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden /><span className="truncate">{busyHere ? "抽出中" : `「${busyName}」で抽出中`} {elapsed}秒</span><span className="shrink-0 rounded-lg bg-white/20 px-2 py-0.5 text-sm">中止</span>
+    <button onClick={() => abortRef.current?.abort()} aria-label="抽出を中止" className={cx(btn.base, "min-h-14 w-full bg-rose-700 !text-lg text-white hover:bg-rose-800")}>
+      <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden /><span className="truncate">{busyHere ? "抽出中" : `「${busyName}」で抽出中`} {elapsed}秒</span><span className="shrink-0 underline underline-offset-2">中止</span>
     </button>
   ) : (
-    <button onClick={start} aria-disabled={!canStart} className={cx(btn.base, "min-h-14 w-full rounded-2xl text-lg text-white", canStart ? "bg-indigo-600 shadow-md hover:bg-indigo-700" : "bg-slate-600 dark:bg-slate-700")}>
-      {active.mode === "ai" ? <Sparkles className="h-5 w-5" /> : <Play className="h-5 w-5 fill-current" />}抽出スタート
-      <kbd className="ml-2 hidden rounded bg-white/20 px-1.5 py-0.5 text-xs font-normal lg:inline">Ctrl+Enter</kbd>
+    <button onClick={start} aria-disabled={!canStart} title="Ctrl+Enter でも始められます" className={cx(btn.base, "min-h-14 w-full !text-lg text-white", canStart ? "bg-indigo-600 hover:bg-indigo-700" : "bg-slate-600 dark:bg-slate-700")}>
+      抽出スタート
     </button>
   );
 
-  const tabActions = [
-    { label: "名前変更", icon: Pencil },
-    { label: "複製", icon: Copy },
-    { label: "共有", icon: Share2 },
-    { label: "初期化", icon: RefreshCw },
-    { label: "閉じる", icon: X },
-  ];
+  const tabActions = ["名前変更", "複製", "共有", "初期化", "閉じる"];
   const runTabAction = (label: string) => {
     if (label === "名前変更") setRenaming(active.id);
     else if (label === "複製") duplicate();
@@ -453,14 +446,13 @@ function AppInner() {
     <div className="min-h-dvh bg-[var(--page)] text-slate-900 dark:text-slate-100">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[300] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-indigo-800">本文へ移動</a>
       {/* ヘッダー */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-[var(--page)]/90 backdrop-blur-md dark:border-slate-800 print:hidden">
+      <header className="sticky top-0 z-40 border-b border-slate-300 bg-[var(--page)] dark:border-slate-800 print:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:gap-3 sm:px-6">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-white" aria-hidden><Music2 className="h-5 w-5" /></div>
-          <h1 className="truncate text-lg font-bold tracking-wide sm:text-xl">楽曲抽出システム</h1>
+          <h1 className="truncate text-lg font-bold">楽曲抽出システム</h1>
           <nav className="ml-6 hidden gap-1 md:flex" aria-label="メイン">
-            {NAV_ITEMS.map(([v, label, Icon]) => (
-              <button key={v} onClick={() => changeView(v)} aria-current={view === v ? "page" : undefined} className={cx("flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-bold", view === v ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-800 dark:text-indigo-200" : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white")}>
-                <Icon className="h-4 w-4" />{label}
+            {NAV_ITEMS.map(([v, label]) => (
+              <button key={v} onClick={() => changeView(v)} aria-current={view === v ? "page" : undefined} className={cx("flex min-h-11 items-center rounded-lg px-4 text-sm font-bold", view === v ? "text-indigo-700 underline decoration-2 underline-offset-8 dark:text-indigo-300" : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white")}>
+                {label}
               </button>
             ))}
           </nav>
@@ -468,17 +460,16 @@ function AppInner() {
             <button onClick={() => setPrefs({ ...prefs, theme: dark ? "light" : "dark" })} className={btn.icon} aria-label={dark ? "ライトモードにする" : "ダークモードにする"}>
               {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
-            <button onClick={() => openSettings("keys")} className="relative flex min-h-11 items-center gap-1.5 rounded-full px-3 text-slate-700 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-800" aria-label="設定">
+            <button onClick={() => openSettings("keys")} className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-slate-700 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-800" aria-label="設定">
               <Settings className="h-5 w-5" /><span className="hidden text-sm font-bold sm:inline">設定</span>
-              {!health?.gemini && !health?.openai && !keys.gemini && !keys.openai && <><span className="absolute right-1.5 top-2 h-2 w-2 rounded-full bg-amber-500 sm:static" aria-hidden /><span className="sr-only">（AIキー未設定）</span></>}
             </button>
             {auth?.enabled && (auth.user ? (
               <button onClick={() => openSettings("general")} className="grid h-11 w-11 place-items-center rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800" aria-label={`アカウント（${auth.user.email}）`} title={auth.user.email}>
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-indigo-600 text-sm font-bold text-white">{initial}</span>
               </button>
             ) : (
-              <button onClick={login} className={cx(btn.base, btn.filled, "ml-1 px-3")}>
-                <LogIn className="h-4 w-4" aria-hidden />ログイン
+              <button onClick={login} className={cx(btn.base, btn.outlined, "ml-1 !px-3")}>
+                ログイン
               </button>
             ))}
           </div>
@@ -488,14 +479,6 @@ function AppInner() {
       <main id="main" className="mx-auto max-w-7xl px-3 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 md:pb-16">
         {view === "extract" && (
           <>
-            {needLogin && (
-              <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-50 print:hidden">
-                <LogIn className="h-5 w-5 shrink-0" aria-hidden />
-                <p className="min-w-0 flex-1 font-bold">抽出するにはログインが必要です</p>
-                <button onClick={login} className={cx(btn.base, btn.filled)}>Googleでログイン</button>
-              </div>
-            )}
-
             {/* Chrome 風のタブ（＝プリセット） */}
             <div className="print:hidden">
               <PresetTabs
@@ -517,31 +500,29 @@ function AppInner() {
               id={PRESET_PANEL_ID}
               role="tabpanel"
               aria-labelledby={presetTabId(active.id)}
-              className={cx("relative rounded-3xl bg-[var(--surface)] p-3 shadow-sm sm:p-5 print:bg-transparent print:p-0 print:shadow-none", activeIndex === 0 && "rounded-tl-none")}
+              className={cx("relative rounded-xl bg-[var(--surface)] p-4 sm:p-6 print:bg-transparent print:p-0", activeIndex === 0 && "rounded-tl-none")}
             >
-              <div className="mb-3 grid grid-cols-5 gap-1 text-sm sm:flex sm:gap-0.5 print:hidden" role="toolbar" aria-label="このタブの操作">
-                {tabActions.map((a) => (
-                  <button key={a.label} onClick={() => runTabAction(a.label)} className={cx(btn.base, btn.text, "min-w-0 flex-col gap-0.5 !px-1 py-1 text-xs whitespace-nowrap sm:flex-row sm:gap-1.5 sm:!px-3 sm:text-sm")}>
-                    <a.icon className="h-4 w-4 shrink-0" aria-hidden />{a.label}
-                  </button>
+              <div className="-mx-2 -mt-2 mb-3 grid grid-cols-5 sm:-mx-3 sm:flex print:hidden" role="toolbar" aria-label="このタブの操作">
+                {tabActions.map((label) => (
+                  <button key={label} onClick={() => runTabAction(label)} className={cx(btn.base, btn.text, "min-w-0 whitespace-nowrap !px-1 text-xs font-normal sm:!px-3 sm:text-sm")}>{label}</button>
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
                 <div className="min-w-0 lg:col-span-5 print:hidden">
                   {error && (
-                    <div ref={errorRef} role="alert" className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-50">
+                    <div ref={errorRef} role="alert" className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-50">
                       <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
                       <p className="min-w-0 flex-1">{error}</p>
                       <button onClick={() => setErr(active.id, "")} aria-label="エラー表示を閉じる" className="-my-1.5 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-rose-100 dark:hover:bg-rose-500/20"><X className="h-4 w-4" /></button>
                     </div>
                   )}
                   <ExtractForm preset={active} update={update} files={files} setFiles={(f) => setFilesBy((x) => ({ ...x, [active.id]: f }))} health={health} hasUserKey={hasUserKey} appendSpeech={(text) => appendSpeech(active.id, text)} onSpeechActiveChange={onSpeechActiveChange} onOpenSettings={() => openSettings("keys")} busy={loading} />
-                  <div className="mt-4 hidden md:block">{startButton}</div>
+                  <div className="sticky bottom-0 z-10 mt-4 hidden bg-[var(--surface)] py-3 md:block">{startButton}</div>
                 </div>
-                <div ref={resultsRef} className="min-w-0 lg:col-span-7" aria-busy={busyHere}>
+                <div ref={resultsRef} className={cx("min-w-0 lg:col-span-7", (result || busyHere) && "max-lg:border-t max-lg:border-slate-200 max-lg:pt-6 dark:max-lg:border-slate-700 print:border-0")} aria-busy={busyHere}>
                   {busyHere && !result ? (
-                    <div role="status" aria-label="抽出中" className="space-y-3 rounded-3xl border border-slate-200 p-4 dark:border-slate-700 sm:p-6">
+                    <div role="status" aria-label="抽出中" className="space-y-3">
                       {[0, 1, 2, 3].map((i) => (
                         <div key={i} className="flex animate-pulse gap-3 motion-reduce:animate-none" aria-hidden>
                           <div className="h-11 w-11 shrink-0 rounded-full bg-slate-200 dark:bg-slate-800" />
@@ -550,9 +531,9 @@ function AppInner() {
                       ))}
                     </div>
                   ) : result ? (
-                    <Results key={result.historyId} songs={result.songs} setSongs={updateResultSongs} name={result.name} meta={result.meta} warnings={result.warnings} dark={dark} performedKeys={performedKeys} onOpenPerformed={() => setPerformedOpen(true)} setlists={setlists} onAddToSetlist={addToSetlist} />
+                    <Results key={result.historyId} songs={result.songs} setSongs={updateResultSongs} name={result.name} warnings={result.warnings} dark={dark} performedKeys={performedKeys} onOpenPerformed={() => setPerformedOpen(true)} setlists={setlists} onAddToSetlist={addToSetlist} />
                   ) : (
-                    <StateView className="hidden lg:flex" icon={<Music2 className="h-10 w-10" />} title="抽出結果がここに表示されます" />
+                    <StateView className="hidden lg:flex" title="抽出結果がここに表示されます" />
                   )}
                 </div>
               </div>
@@ -567,33 +548,38 @@ function AppInner() {
         {view === "playlist" && <div className="mx-auto max-w-3xl"><PlaylistTool lastSongs={result?.songs ?? []} /></div>}
 
         {view === "history" && (
-          <div className="mx-auto max-w-3xl space-y-2">
+          <div className="mx-auto max-w-3xl space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">抽出履歴</h2>
-              {history.length > 0 && <button onClick={() => { const before = history; setHistory([]); toast("履歴をすべて削除しました", "info", { label: "元に戻す", onClick: () => setHistory(restoreHistory(before)) }); }} className={cx(btn.base, btn.text, btn.dangerText)}><Trash2 className="h-4 w-4" aria-hidden />すべて削除</button>}
+              {history.length > 0 && <button onClick={() => { const before = history; setHistory([]); toast("履歴をすべて削除しました", "info", { label: "元に戻す", onClick: () => setHistory(restoreHistory(before)) }); }} className={cx(btn.base, btn.text, btn.dangerText)}>すべて削除</button>}
             </div>
-            {history.length === 0 && <StateView icon={<History className="h-10 w-10" />} title="履歴はまだありません" />}
-            {history.map((h) => (
-              <div key={h.id} className="flex items-center gap-2 rounded-2xl bg-white py-2 pl-4 pr-2 shadow-sm dark:bg-slate-900">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold">{h.presetName}<span className="ml-2 text-sm font-normal text-slate-700 dark:text-slate-300">{h.count}曲</span></p>
-                  <p className="text-xs text-slate-700 dark:text-slate-300">{new Date(h.at).toLocaleString("ja-JP")}</p>
-                </div>
-                <button onClick={() => { setResults((r) => ({ ...r, [active.id]: { historyId: h.id, songs: h.songs, warnings: [], name: h.presetName } })); setView("extract"); toast(`「${active.name}」タブで開きました`, "info"); }} className={cx(btn.base, btn.tonal)}>開く</button>
-                <button onClick={() => { const before = history; setHistory((x) => x.filter((y) => y.id !== h.id)); toast("履歴を削除しました", "info", { label: "元に戻す", onClick: () => setHistory(restoreHistory(before)) }); }} className={btn.icon} aria-label={`${h.presetName}（${h.count}曲）の履歴を削除`}><X className="h-5 w-5" /></button>
-              </div>
-            ))}
+            {history.length === 0 && <StateView title="履歴はまだありません"><button onClick={() => changeView("extract")} className={cx(btn.base, btn.filled)}>曲を抽出する</button></StateView>}
+            {history.length > 0 && (
+              <Card className="!p-0">
+                <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+                  {history.map((h) => (
+                    <li key={h.id} className="flex items-center gap-2 pr-2">
+                      <button onClick={() => { setResults((r) => ({ ...r, [active.id]: { historyId: h.id, songs: h.songs, warnings: [], name: h.presetName } })); setView("extract"); toast(`「${active.name}」タブで開きました`, "info"); }} className="min-w-0 flex-1 rounded-xl px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
+                        <span className="block truncate font-bold">{h.presetName}<span className="ml-2 text-sm font-normal">{h.count}曲</span></span>
+                        <span className="block text-sm text-slate-600 dark:text-slate-400">{new Date(h.at).toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" })}</span>
+                      </button>
+                      <button onClick={() => { const before = history; setHistory((x) => x.filter((y) => y.id !== h.id)); toast("履歴を削除しました", "info", { label: "元に戻す", onClick: () => setHistory(restoreHistory(before)) }); }} className={btn.icon} aria-label={`${h.presetName}（${h.count}曲）の履歴を削除`}><X className="h-5 w-5" /></button>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
           </div>
         )}
       </main>
 
       {/* スマホ: 下部固定バー（親指で届く位置に主要操作） */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 pt-3 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 md:hidden print:hidden" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-4 pt-3 dark:border-slate-800 dark:bg-slate-900 md:hidden print:hidden" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
         {view === "extract" && <div className="mb-2">{startButton}</div>}
         <nav className="grid grid-cols-4 gap-1" aria-label="メイン">
           {NAV_ITEMS.map(([v, label, Icon]) => (
             <button key={v} onClick={() => changeView(v)} aria-current={view === v ? "page" : undefined} className={cx("flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold", view === v ? "text-indigo-700 dark:text-indigo-300" : "text-slate-600 dark:text-slate-400")}>
-              <span className={cx("grid h-7 w-14 place-items-center rounded-full transition", view === v && "bg-indigo-100 dark:bg-indigo-500/20")}><Icon className="h-5 w-5" /></span>{label}
+              <Icon className="h-5 w-5" aria-hidden />{label}
             </button>
           ))}
         </nav>
@@ -619,7 +605,7 @@ function AppInner() {
 
       <Confirm
         open={!!confirm}
-        title={confirm?.kind === "delete" ? "このタブを閉じますか？" : "プリセットを初期化しますか？"}
+        title={confirm?.kind === "delete" ? "このタブを閉じますか？" : "このタブを初期化しますか？"}
         body={confirm?.kind === "delete" ? "タブの入力内容と設定が削除されます。閉じた直後は「元に戻す」で復元できます。" : "このタブの入力内容と設定がすべて初期状態に戻ります。"}
         okLabel={confirm?.kind === "delete" ? "閉じる" : "初期化する"}
         danger={confirm?.kind === "delete"}

@@ -58,7 +58,7 @@ export default function PrivacyPage() {
           </ul>
         </section>
       ))}
-      <Link href="/" className="mt-10 inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700">
+      <Link href="/" className="mt-10 inline-flex min-h-11 items-center justify-center rounded-lg bg-indigo-600 px-5 text-sm font-bold text-white hover:bg-indigo-700">
         トップへ戻る
       </Link>
     </main>

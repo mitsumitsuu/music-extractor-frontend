@@ -1,18 +1,17 @@
 "use client";
 
-import { CheckCircle2, Download, KeyRound, LogIn, LogOut, Mail, Paperclip, Settings, Upload, UserRound } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { Prefs } from "@/lib/storage";
 import type { ApiKeys, HealthResponse } from "@/lib/types";
-import { Field, Modal, Switch, btn, cx, inputCls, useRadioKeys, useToast } from "./ui";
+import { Field, Modal, Switch, btn, choice, cx, inputCls, useRadioKeys, useToast } from "./ui";
 
 export type SettingsTab = "keys" | "general" | "data" | "contact";
 
-const TABS: { id: SettingsTab; label: string; icon: typeof Settings }[] = [
-  { id: "keys", label: "APIキー", icon: KeyRound },
-  { id: "general", label: "一般", icon: Settings },
-  { id: "data", label: "データ", icon: Download },
-  { id: "contact", label: "お問い合わせ", icon: Mail },
+const TABS: { id: SettingsTab; label: string }[] = [
+  { id: "keys", label: "APIキー" },
+  { id: "general", label: "一般" },
+  { id: "data", label: "データ" },
+  { id: "contact", label: "お問い合わせ" },
 ];
 
 export function SettingsModal({
@@ -71,19 +70,19 @@ export function SettingsModal({
     tabRefs.current[next]?.focus();
   };
 
-  const keyRow = (k: keyof ApiKeys, label: string, server: boolean | undefined, help: string, link: string) => (
+  const keyRow = (k: keyof ApiKeys, label: string, server: boolean | undefined, link: string) => (
     <Field label={label} hint={server ? "設定済み（入力不要）" : undefined}>
       {(id) => (
         <div className="flex items-center gap-2">
-          <input id={id} type="password" autoComplete="off" spellCheck={false} className={inputCls} placeholder={server ? "（サーバー設定を使用）" : "未設定"} value={keys[k] ?? ""} onChange={(e) => setKeys({ ...keys, [k]: e.target.value.trim() })} />
-          <a href={link} target="_blank" rel="noopener noreferrer" className={cx(btn.base, btn.text, "shrink-0 px-3 text-indigo-700 dark:text-indigo-300")}>取得方法</a>
+          <input id={id} type="password" autoComplete="off" spellCheck={false} className={inputCls} value={keys[k] ?? ""} onChange={(e) => setKeys({ ...keys, [k]: e.target.value.trim() })} />
+          <a href={link} target="_blank" rel="noopener noreferrer" className={cx(btn.base, btn.text, "shrink-0 !px-3")}>取得方法</a>
         </div>
       )}
     </Field>
   );
 
   const toolbar = (
-    <div className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist" aria-label="設定の項目">
+    <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800" role="tablist" aria-label="設定の項目">
       {TABS.map((t, i) => (
         <button
           key={t.id}
@@ -96,11 +95,10 @@ export function SettingsModal({
           onClick={() => setTab(t.id)}
           onKeyDown={(e) => onTabKey(e, i)}
           className={cx(
-            "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-bold transition sm:flex-row sm:gap-1.5 sm:text-sm",
-            tab === t.id ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-950 dark:text-indigo-200" : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white",
+            "flex min-h-11 min-w-0 items-center justify-center rounded-md px-1 text-xs font-bold transition-colors sm:text-sm",
+            tab === t.id ? "bg-white text-indigo-700 dark:bg-slate-950 dark:text-indigo-200" : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white",
           )}
         >
-          <t.icon className="h-4 w-4 shrink-0" aria-hidden />
           <span className="truncate">{t.label}</span>
         </button>
       ))}
@@ -112,9 +110,9 @@ export function SettingsModal({
       <div id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab}`}>
         {tab === "keys" && (
           <div className="space-y-5">
-            {keyRow("gemini", "Gemini API キー", health?.gemini, "", "https://aistudio.google.com/apikey")}
-            {keyRow("openai", "OpenAI（ChatGPT）API キー", health?.openai, "", "https://platform.openai.com/api-keys")}
-            {keyRow("youtube", "YouTube Data API キー", health?.youtube, "", "https://console.cloud.google.com/apis/library/youtube.googleapis.com")}
+            {keyRow("gemini", "Gemini API キー", health?.gemini, "https://aistudio.google.com/apikey")}
+            {keyRow("openai", "OpenAI（ChatGPT）API キー", health?.openai, "https://platform.openai.com/api-keys")}
+            {keyRow("youtube", "YouTube Data API キー", health?.youtube, "https://console.cloud.google.com/apis/library/youtube.googleapis.com")}
             <Switch checked={prefs.rememberKeys} onChange={(v) => setPrefs({ ...prefs, rememberKeys: v })} label="この端末にキー・合言葉を保存する" />
             {health?.passcodeRequired && (
               <Field label="合言葉">
@@ -126,38 +124,35 @@ export function SettingsModal({
 
         {tab === "general" && (
           <div className="space-y-6">
-            <section aria-labelledby="account-h">
+            {auth?.enabled && <section aria-labelledby="account-h">
               <h3 id="account-h" className="mb-2 text-sm font-bold">アカウント</h3>
-              {!auth?.enabled ? (
-                <p className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">ログイン機能は未設定です</p>
-              ) : auth.user ? (
-                <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-100"><UserRound className="h-5 w-5" /></span>
+              {auth.user ? (
+                <div className="flex items-center gap-3">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold">{auth.user.name}</span>
                     <span className="block truncate text-xs text-slate-600 dark:text-slate-400">{auth.user.email}</span>
                   </span>
-                  <button onClick={onSignOut} className={cx(btn.base, btn.outlined, "shrink-0")}><LogOut className="h-4 w-4" />ログアウト</button>
+                  <button onClick={onSignOut} className={cx(btn.base, btn.outlined, "shrink-0")}>ログアウト</button>
                 </div>
               ) : (
-                <button onClick={onSignIn} className={cx(btn.base, btn.filled, "w-full")}><LogIn className="h-4 w-4" />Googleでログイン</button>
+                <button onClick={onSignIn} className={cx(btn.base, btn.filled, "w-full")}>Googleでログイン</button>
               )}
-            </section>
+            </section>}
             <section aria-labelledby="theme-h">
               <h3 id="theme-h" className="mb-2 text-sm font-bold">テーマ</h3>
               <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="theme-h" onKeyDown={themeKeys.onKeyDown}>
                 {(["system", "light", "dark"] as const).map((t, i) => (
-                  <button key={t} ref={themeKeys.ref(i)} tabIndex={themeKeys.tabIndex(i)} role="radio" aria-checked={prefs.theme === t} onClick={() => setPrefs({ ...prefs, theme: t })} className={cx("min-h-11 rounded-xl border-2 text-sm font-bold", prefs.theme === t ? "border-indigo-600 bg-indigo-50 text-indigo-900 dark:bg-indigo-500/15 dark:text-indigo-50" : "border-slate-200 hover:border-slate-400 dark:border-slate-700")}>
+                  <button key={t} ref={themeKeys.ref(i)} tabIndex={themeKeys.tabIndex(i)} role="radio" aria-checked={prefs.theme === t} onClick={() => setPrefs({ ...prefs, theme: t })} className={choice(prefs.theme === t)}>
                     {t === "system" ? "自動" : t === "light" ? "ライト" : "ダーク"}
                   </button>
                 ))}
               </div>
             </section>
             <section aria-labelledby="confirm-h">
-              <h3 id="confirm-h" className="mb-1 text-sm font-bold">確認</h3>
+              <h3 id="confirm-h" className="mb-1 text-sm font-bold">閉じる・初期化の前に確認する</h3>
               <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                <Switch checked={prefs.confirmDelete} onChange={(v) => setPrefs({ ...prefs, confirmDelete: v })} label="タブ（プリセット）を閉じる前に確認する" />
-                <Switch checked={prefs.confirmReset} onChange={(v) => setPrefs({ ...prefs, confirmReset: v })} label="プリセット初期化時に確認する" />
+                <Switch checked={prefs.confirmDelete} onChange={(v) => setPrefs({ ...prefs, confirmDelete: v })} label="タブを閉じる" />
+                <Switch checked={prefs.confirmReset} onChange={(v) => setPrefs({ ...prefs, confirmReset: v })} label="タブを初期化する" />
               </div>
             </section>
           </div>
@@ -165,11 +160,11 @@ export function SettingsModal({
 
         {tab === "data" && (
           <div className="space-y-3">
-                        <button onClick={onBackup} className={cx(btn.base, btn.filled, "w-full min-h-12")}>
-              <Download className="h-4 w-4" aria-hidden />バックアップを保存
+            <button onClick={onBackup} className={cx(btn.base, btn.filled, "w-full min-h-12")}>
+              バックアップを保存
             </button>
-            <label className={cx(btn.base, btn.outlined, "w-full min-h-12 cursor-pointer border-2 border-indigo-600 text-indigo-700 focus-within:outline focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-indigo-700 dark:border-indigo-400 dark:text-indigo-200")}>
-              <Upload className="h-4 w-4" />バックアップから復元
+            <label className={cx(btn.base, btn.outlined, "w-full min-h-12 cursor-pointer focus-within:outline focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-[var(--focus)]")}>
+              バックアップから復元
               <input type="file" accept="application/json,.json" className="sr-only" onChange={async (e) => {
                 const f = e.target.files?.[0];
                 e.target.value = "";
@@ -183,21 +178,21 @@ export function SettingsModal({
         {tab === "contact" && (
           <div className="space-y-4">
             {auth?.required && !auth.user && (
-              <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">お問い合わせの送信にはログインが必要です。</p>
+              <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">お問い合わせの送信にはログインが必要です。</p>
             )}
             {health && !health.contact && (
-              <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">お問い合わせは現在準備中です。</p>
+              <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">お問い合わせは現在準備中です。</p>
             )}
             <Field label="件名">{(id) => <input id={id} className={inputCls} value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} />}</Field>
             <Field label="内容（必須）">{(id) => <textarea id={id} rows={5} className={inputCls} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={5000} required />}</Field>
             <Field label="返信先メール（任意）">{(id) => <input id={id} type="email" autoComplete="email" className={inputCls} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={200} />}</Field>
-            <label className={cx(btn.base, btn.text, "cursor-pointer justify-start px-2 text-indigo-700 focus-within:outline focus-within:outline-3 focus-within:outline-indigo-700 dark:text-indigo-300")}>
-              <Paperclip className="h-4 w-4" aria-hidden />ファイルを添付（5個まで）
+            <label className={cx(btn.base, btn.soft, "cursor-pointer focus-within:outline focus-within:outline-3 focus-within:outline-[var(--focus)]")}>
+              ファイルを添付（5個まで）
               <input type="file" multiple accept="image/*,video/*" className="sr-only" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} />
             </label>
             {files.length > 0 && <p className="text-xs text-slate-600 dark:text-slate-400">{files.map((f) => f.name).join(", ")}</p>}
             <button disabled={sending || (!!health && !health.contact)} onClick={send} className={cx(btn.base, btn.filled, "w-full min-h-12")}>
-              <CheckCircle2 className="h-4 w-4" />{sending ? "送信中…" : "管理者に送信"}
+              {sending ? "送信中…" : "お問い合わせを送る"}
             </button>
           </div>
         )}
